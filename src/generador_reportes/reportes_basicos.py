@@ -17,6 +17,8 @@ import pandas as pd
 
 from config import settings
 from src.limpieza_datos import preparar_datos
+from src.pronosticos import generar_pronosticos, guardar_pronosticos
+from src.pronosticos.series import serie_diaria
 from src.recetas_merma import calcular_consumo, convertir_stock, guardar_resultados
 
 
@@ -116,6 +118,30 @@ def consumo_ingredientes(
     return _guardar(fig, "consumo_ingredientes.png")
 
 
+def pronostico_demanda(ordenes: pd.DataFrame, pronostico: pd.DataFrame) -> Path:
+    """Histórico real frente al pronóstico del total de unidades."""
+    historia = serie_diaria(ordenes)
+    total = pronostico[pronostico["serie"] == "TOTAL"]
+
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.plot(historia.index, historia.values, marker="o", label="Ventas reales")
+    if not total.empty:
+        ax.plot(
+            pd.to_datetime(total["fecha"]),
+            total["demanda_estimada"],
+            marker="s",
+            color="#D62728",
+            label=f"Pronóstico ({total.iloc[0]['modelo']})",
+        )
+    ax.set_title("Demanda diaria total y pronóstico")
+    ax.set_xlabel("Fecha")
+    ax.set_ylabel("Unidades")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.autofmt_xdate(rotation=45)
+    return _guardar(fig, "pronostico_demanda.png")
+
+
 def generar_reportes() -> list[Path]:
     """Prepara los datos y genera todas las imágenes en ``reports/``."""
     datos = preparar_datos()
@@ -128,6 +154,9 @@ def generar_reportes() -> list[Path]:
     stock = convertir_stock(inventario, ingredientes)
     guardar_resultados(consumo, stock)
 
+    pronostico, detalle_modelos = generar_pronosticos(ordenes)
+    guardar_pronosticos(pronostico, detalle_modelos)
+
     return [
         ventas_por_dia(ordenes),
         ventas_por_categoria(ordenes),
@@ -135,4 +164,5 @@ def generar_reportes() -> list[Path]:
         canal_ventas(ordenes),
         inventario_ingredientes(inventario, ingredientes),
         consumo_ingredientes(ordenes, recetas, ingredientes),
+        pronostico_demanda(ordenes, pronostico),
     ]

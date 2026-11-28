@@ -46,6 +46,8 @@ python -m unittest discover -s tests -v
 
 Los PNG de `reports/` y los CSV de `data/processed/` y `data/outputs/` se ignoran en Git por ser artefactos derivados.
 
+Los pronósticos usan **únicamente** `data/raw/orders.csv` (la cafetería). Se comparan promedio móvil, suavizado exponencial y regresión lineal mediante backtesting temporal, y se guarda el modelo con menor MAE por serie en `data/outputs/pronostico.csv` (detalle de todos los modelos en `metricas_modelos.csv`). Como solo hay 6 días de ventas, las cifras son orientativas hasta cargar más histórico.
+
 ## Mapeo de Actividades
 
 1. **Limpieza y estandarización (`src/limpieza_datos/`):** Normalización de fechas, unidades de medida (kg, litros, unidades), catálogos de productos/insumos y movimientos de almacén desde `data/raw/` hacia `data/processed/`.
