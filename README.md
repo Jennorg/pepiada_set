@@ -37,11 +37,14 @@ pip install -r requirements.txt
 # Prototipo de consola
 python codigo.py
 
-# Generar las gráficas en reports/
+# Generar las gráficas en reports/ y los CSV derivados en data/outputs/
 python -m src.generador_reportes
+
+# Pruebas unitarias
+python -m unittest discover -s tests -v
 ```
 
-Los PNG generados y los CSV procesados se ignoran en Git por ser artefactos derivados.
+Los PNG de `reports/` y los CSV de `data/processed/` y `data/outputs/` se ignoran en Git por ser artefactos derivados.
 
 ## Mapeo de Actividades
 

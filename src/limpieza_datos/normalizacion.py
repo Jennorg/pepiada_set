@@ -6,7 +6,14 @@ Etapa 1 del README: fechas, unidades, catálogos y consistencia de los pedidos.
 import pandas as pd
 
 from config import settings
+from src.limpieza_datos.validacion import validar_conjuntos
 from src.utilidades.io import cargar_csv, guardar_csv
+
+
+def normalizar_canal(valores: pd.Series) -> pd.Series:
+    """Estandariza ``in_or_out`` a ``in``, ``out`` o ``desconocido``."""
+    canal = valores.fillna("").astype(str).str.strip().str.lower()
+    return canal.replace({"": "desconocido"})
 
 
 def limpiar_ordenes() -> pd.DataFrame:
@@ -16,10 +23,7 @@ def limpiar_ordenes() -> pd.DataFrame:
 
     ordenes["created_at"] = pd.to_datetime(ordenes["created_at"], errors="coerce")
     ordenes["fecha"] = ordenes["created_at"].dt.date
-
-    # El CSV crudo tiene valores vacíos y con espacios en in_or_out.
-    canal = ordenes["in_or_out"].fillna("").astype(str).str.strip().str.lower()
-    ordenes["canal"] = canal.replace({"": "desconocido"})
+    ordenes["canal"] = normalizar_canal(ordenes["in_or_out"])
 
     ordenes = ordenes.merge(
         items[["item_id", "sku", "item_name", "item_cat", "item_size", "item_price"]],
@@ -60,4 +64,6 @@ def preparar_datos() -> dict[str, pd.DataFrame]:
     }
     for nombre, datos in conjuntos.items():
         guardar_csv(datos, nombre, settings.PROCESSED_DIR)
+
+    validar_conjuntos(conjuntos)
     return conjuntos

@@ -17,6 +17,7 @@ import pandas as pd
 
 from config import settings
 from src.limpieza_datos import preparar_datos
+from src.recetas_merma import calcular_consumo, convertir_stock, guardar_resultados
 
 
 def _guardar(fig: plt.Figure, nombre: str) -> Path:
@@ -94,32 +95,21 @@ def inventario_ingredientes(
 def consumo_ingredientes(
     ordenes: pd.DataFrame, recetas: pd.DataFrame, ingredientes: pd.DataFrame
 ) -> Path:
-    """Consumo estimado de materia prima según las recetas (BOM).
+    """Consumo estimado según BOM, con la merma ya aplicada.
 
     Se separa por unidad de medida (gramos, ml, unidades) para no mezclar
     magnitudes distintas en un mismo gráfico.
     """
-    detalles = recetas.rename(columns={"quantity": "cantidad_receta"})
-    consumo = ordenes[["sku", "quantity"]].merge(
-        detalles[["sku", "ing_id", "cantidad_receta"]], on="sku", how="inner"
-    )
-    consumo = consumo.merge(
-        ingredientes[["ing_id", "ing_name", "ing_meas"]], on="ing_id", how="left"
-    )
-    consumo["consumo"] = consumo["quantity"] * consumo["cantidad_receta"]
-    consumo = (
-        consumo.groupby(["ing_meas", "ing_name"])["consumo"].sum().reset_index()
-    )
-
-    unidades = sorted(consumo["ing_meas"].dropna().unique())
+    consumo = calcular_consumo(ordenes, recetas, ingredientes)
+    unidades = sorted(consumo["unidad"].dropna().unique())
     fig, ejes = plt.subplots(
         1, max(len(unidades), 1), figsize=(6 * max(len(unidades), 1), 6)
     )
     ejes = [ejes] if len(unidades) == 1 else list(ejes)
     for ax, unidad in zip(ejes, unidades):
-        datos = consumo[consumo["ing_meas"] == unidad].sort_values("consumo")
-        ax.barh(datos["ing_name"], datos["consumo"], color="#72B7B2")
-        ax.set_title(f"Consumo estimado ({unidad})")
+        datos = consumo[consumo["unidad"] == unidad].sort_values("consumo_ajustado")
+        ax.barh(datos["ing_name"], datos["consumo_ajustado"], color="#72B7B2")
+        ax.set_title(f"Consumo estimado ({unidad}, con merma)")
         ax.set_xlabel(unidad)
         ax.grid(axis="x", alpha=0.3)
     fig.suptitle("Consumo de ingredientes según recetas y ventas")
@@ -133,6 +123,10 @@ def generar_reportes() -> list[Path]:
     ingredientes = datos["ingredients_clean.csv"]
     recetas = datos["recipe_clean.csv"]
     inventario = datos["inventory_clean.csv"]
+
+    consumo = calcular_consumo(ordenes, recetas, ingredientes)
+    stock = convertir_stock(inventario, ingredientes)
+    guardar_resultados(consumo, stock)
 
     return [
         ventas_por_dia(ordenes),

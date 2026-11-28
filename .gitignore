@@ -5,3 +5,4 @@ __pycache__/
 # Artefactos generados por el generador de reportes
 reports/*.png
 data/processed/*.csv
+data/outputs/*.csv
