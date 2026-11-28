@@ -1,13 +1,8 @@
 """Rutas y parámetros globales del proyecto."""
 
-import sys
 from pathlib import Path
 
-if getattr(sys, "frozen", False):
-    # Al ejecutar el .exe, los datos y reports/ viven junto al ejecutable.
-    ROOT_DIR = Path(sys.executable).resolve().parent
-else:
-    ROOT_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 DATA_DIR = ROOT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
