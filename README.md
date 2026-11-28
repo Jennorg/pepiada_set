@@ -55,3 +55,9 @@ Los pronósticos usan **únicamente** `data/raw/orders.csv` (la cafetería). Se 
 3. **Análisis y pronóstico de demanda (`notebooks/`, `src/pronosticos/`):** Estudio de tendencias y estacionalidad; aplicación de promedios móviles, suavizamiento exponencial o regresión para estimar consumo futuro.
 4. **Control de inventario y alertas (`src/inventario_alertas/`):** Cálculo de stock de seguridad y punto de reorden según *lead time* de proveedores, existencias actuales y alertas de insumos críticos o próximos a vencer.
 5. **Reportes automatizados (`src/generador_reportes/`, `reports/`):** Generación de reportes con las cantidades exactas de materia prima sugeridas para cada ciclo de compra.
+
+## Pendiente
+
+- **Fase 4 — `src/inventario_alertas/` (sin implementar):** stock de seguridad, punto de reorden, *lead time*, caducidad y alertas. Requiere datos que hoy no están en los CSV: `lead_time_dias`, `caducidad_dias`, `lote_minimo`, `proveedor` y fechas de lote. Queda por decidir si se añaden como columnas a `ingredients.csv`/`inventory.csv` o como parámetros en `config/settings.py`.
+- **Fase 5 — orden de compra sugerida:** `data/outputs/orden_compra.csv` y su gráfico, con `max(0, objetivo − stock)` redondeado a lote mínimo.
+- **Fase 6 — notebooks de EDA:** tendencias y estacionalidad semanal en `notebooks/`.
