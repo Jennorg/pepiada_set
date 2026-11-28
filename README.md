@@ -22,9 +22,37 @@ pepiada_set/
 │   └── utilidades/          # Utilidades compartidas (conversión de unidades, I/O, helpers)
 ├── tests/                   # Pruebas unitarias y de validación de cálculos
 ├── codigo.py                # Script prototipo inicial de exploración CSV
+├── app.py                   # Entrada de la aplicación de escritorio
 ├── prototipo.csv            # Dataset prototipo inicial
 └── requirements.txt         # Dependencias del entorno Python
 ```
+
+## Uso rápido
+
+```powershell
+# Entorno
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# Prototipo de consola
+python codigo.py
+
+# Generar reportes por línea de comandos
+python -m src.generador_reportes
+
+# Aplicación de escritorio (sin terminal)
+python app.py
+# o, tras compilar: doble clic en PepiadaReportes.exe
+```
+
+Para reconstruir el ejecutable:
+
+```powershell
+pyinstaller --onefile --windowed --name PepiadaReportes --distpath . --workpath build app.py
+```
+
+`PepiadaReportes.exe --generar` regenera los reportes y se cierra (útil con el Programador de tareas). El `.exe` busca `data/raw/` y escribe en `data/processed/` y `reports/` junto al ejecutable. Los PNG generados y los CSV procesados se ignoran en Git por ser artefactos derivados.
 
 ## Mapeo de Actividades
 

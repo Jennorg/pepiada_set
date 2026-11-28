@@ -1,0 +1,144 @@
+"""Reportes gráficos básicos con la información que ya contienen los CSV.
+
+Etapa 5 del README: reportes automáticos generados en ``reports/``.
+El consumo de ingredientes usa la explosión de materiales (recetas/BOM),
+etapa 2 del README.
+"""
+
+from pathlib import Path
+
+import matplotlib
+
+# Sin backend gráfico: funciona también en servidores/CI.
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from config import settings
+from src.limpieza_datos import preparar_datos
+
+
+def _guardar(fig: plt.Figure, nombre: str) -> Path:
+    ruta = settings.REPORTS_DIR / nombre
+    fig.tight_layout()
+    fig.savefig(ruta, dpi=settings.DPI, bbox_inches="tight")
+    plt.close(fig)
+    return ruta
+
+
+def ventas_por_dia(ordenes: pd.DataFrame) -> Path:
+    """Unidades vendidas por fecha."""
+    ventas = ordenes.groupby("fecha")["quantity"].sum().sort_index()
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.bar([str(f) for f in ventas.index], ventas.values, color="#4C78A8")
+    ax.set_title("Unidades vendidas por día")
+    ax.set_xlabel("Fecha")
+    ax.set_ylabel("Unidades")
+    ax.grid(axis="y", alpha=0.3)
+    ax.tick_params(axis="x", rotation=45)
+    return _guardar(fig, "ventas_por_dia.png")
+
+
+def ventas_por_categoria(ordenes: pd.DataFrame) -> Path:
+    """Unidades vendidas agrupadas por categoría del catálogo."""
+    por_categoria = (
+        ordenes.groupby("categoria")["quantity"].sum().sort_values(ascending=False)
+    )
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.bar(por_categoria.index, por_categoria.values, color="#E377C2")
+    ax.set_title("Unidades vendidas por categoría")
+    ax.set_ylabel("Unidades")
+    ax.grid(axis="y", alpha=0.3)
+    return _guardar(fig, "ventas_por_categoria.png")
+
+
+def top_productos(ordenes: pd.DataFrame, limite: int = 10) -> Path:
+    """Productos más vendidos por unidades."""
+    top = ordenes.groupby("producto")["quantity"].sum().sort_values().tail(limite)
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.barh(top.index, top.values, color="#F58518")
+    ax.set_title(f"Top {limite} productos más vendidos")
+    ax.set_xlabel("Unidades")
+    ax.grid(axis="x", alpha=0.3)
+    return _guardar(fig, "top_productos.png")
+
+
+def canal_ventas(ordenes: pd.DataFrame) -> Path:
+    """Unidades según canal de consumo (in / out / desconocido)."""
+    por_canal = ordenes.groupby("canal")["quantity"].sum().sort_values(ascending=False)
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.bar(por_canal.index, por_canal.values, color="#654321")
+    ax.set_title("Unidades vendidas por canal")
+    ax.set_ylabel("Unidades")
+    ax.grid(axis="y", alpha=0.3)
+    return _guardar(fig, "canal_ventas.png")
+
+
+def inventario_ingredientes(
+    inventario: pd.DataFrame, ingredientes: pd.DataFrame
+) -> Path:
+    """Stock actual de cada ingrediente."""
+    stock = inventario.merge(ingredientes[["ing_id", "ing_name"]], on="ing_id", how="left")
+    stock["ing_name"] = stock["ing_name"].fillna(stock["ing_id"])
+    stock = stock.sort_values("quantity")
+
+    fig, ax = plt.subplots(figsize=settings.FIGURE_SIZE)
+    ax.barh(stock["ing_name"], stock["quantity"], color="#55A868")
+    ax.set_title("Stock actual de ingredientes")
+    ax.set_xlabel("Unidades de compra")
+    ax.grid(axis="x", alpha=0.3)
+    return _guardar(fig, "inventario_ingredientes.png")
+
+
+def consumo_ingredientes(
+    ordenes: pd.DataFrame, recetas: pd.DataFrame, ingredientes: pd.DataFrame
+) -> Path:
+    """Consumo estimado de materia prima según las recetas (BOM).
+
+    Se separa por unidad de medida (gramos, ml, unidades) para no mezclar
+    magnitudes distintas en un mismo gráfico.
+    """
+    detalles = recetas.rename(columns={"quantity": "cantidad_receta"})
+    consumo = ordenes[["sku", "quantity"]].merge(
+        detalles[["sku", "ing_id", "cantidad_receta"]], on="sku", how="inner"
+    )
+    consumo = consumo.merge(
+        ingredientes[["ing_id", "ing_name", "ing_meas"]], on="ing_id", how="left"
+    )
+    consumo["consumo"] = consumo["quantity"] * consumo["cantidad_receta"]
+    consumo = (
+        consumo.groupby(["ing_meas", "ing_name"])["consumo"].sum().reset_index()
+    )
+
+    unidades = sorted(consumo["ing_meas"].dropna().unique())
+    fig, ejes = plt.subplots(
+        1, max(len(unidades), 1), figsize=(6 * max(len(unidades), 1), 6)
+    )
+    ejes = [ejes] if len(unidades) == 1 else list(ejes)
+    for ax, unidad in zip(ejes, unidades):
+        datos = consumo[consumo["ing_meas"] == unidad].sort_values("consumo")
+        ax.barh(datos["ing_name"], datos["consumo"], color="#72B7B2")
+        ax.set_title(f"Consumo estimado ({unidad})")
+        ax.set_xlabel(unidad)
+        ax.grid(axis="x", alpha=0.3)
+    fig.suptitle("Consumo de ingredientes según recetas y ventas")
+    return _guardar(fig, "consumo_ingredientes.png")
+
+
+def generar_reportes() -> list[Path]:
+    """Prepara los datos y genera todas las imágenes en ``reports/``."""
+    datos = preparar_datos()
+    ordenes = datos["orders_clean.csv"]
+    ingredientes = datos["ingredients_clean.csv"]
+    recetas = datos["recipe_clean.csv"]
+    inventario = datos["inventory_clean.csv"]
+
+    return [
+        ventas_por_dia(ordenes),
+        ventas_por_categoria(ordenes),
+        top_productos(ordenes),
+        canal_ventas(ordenes),
+        inventario_ingredientes(inventario, ingredientes),
+        consumo_ingredientes(ordenes, recetas, ingredientes),
+    ]

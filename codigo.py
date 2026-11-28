@@ -6,7 +6,7 @@ archive = pd.read_csv("prototipo.csv")
 print("Columnas | filas:", archive.shape)
 
 def limpiar_pantalla():
-    os.system("clear")
+    os.system("cls" if os.name == "nt" else "clear")
 
 def listar_paginado(datos: pd.DataFrame, tam_pagina: int=15):
     total= len(datos)
