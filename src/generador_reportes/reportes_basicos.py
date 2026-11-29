@@ -1,8 +1,9 @@
-"""Reportes gráficos básicos con la información que ya contienen los CSV.
+"""Reportes gráficos y salidas automáticas del ciclo de compra.
 
-Etapa 5 del README: reportes automáticos generados en ``reports/``.
-El consumo de ingredientes usa la explosión de materiales (recetas/BOM),
-etapa 2 del README.
+Etapa 5 del README: reportes automáticos generados en ``reports/`` y CSV en
+``data/outputs/``. Incluye alertas de inventario (Fase 4) y la orden de compra
+sugerida (Fase 5). El consumo de ingredientes usa la explosión de materiales
+(recetas/BOM), etapa 2 del README.
 """
 
 from pathlib import Path
@@ -16,6 +17,12 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from config import settings
+from src.generador_reportes.orden_compra import (
+    calcular_orden_compra,
+    graficar_orden_compra,
+    guardar_orden_compra,
+)
+from src.inventario_alertas import calcular_alertas, guardar_alertas
 from src.limpieza_datos import preparar_datos
 from src.pronosticos import generar_pronosticos, guardar_pronosticos
 from src.pronosticos.series import serie_diaria
@@ -23,6 +30,7 @@ from src.recetas_merma import calcular_consumo, convertir_stock, guardar_resulta
 
 
 def _guardar(fig: plt.Figure, nombre: str) -> Path:
+    settings.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ruta = settings.REPORTS_DIR / nombre
     fig.tight_layout()
     fig.savefig(ruta, dpi=settings.DPI, bbox_inches="tight")
@@ -157,6 +165,13 @@ def generar_reportes() -> list[Path]:
     pronostico, detalle_modelos = generar_pronosticos(ordenes)
     guardar_pronosticos(pronostico, detalle_modelos)
 
+    alertas = calcular_alertas(ordenes, recetas, ingredientes, inventario)
+    guardar_alertas(alertas)
+    orden = calcular_orden_compra(
+        ordenes, recetas, ingredientes, inventario, alertas=alertas
+    )
+    guardar_orden_compra(orden)
+
     return [
         ventas_por_dia(ordenes),
         ventas_por_categoria(ordenes),
@@ -165,4 +180,5 @@ def generar_reportes() -> list[Path]:
         inventario_ingredientes(inventario, ingredientes),
         consumo_ingredientes(ordenes, recetas, ingredientes),
         pronostico_demanda(ordenes, pronostico),
+        graficar_orden_compra(orden),
     ]

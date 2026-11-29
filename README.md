@@ -8,10 +8,10 @@ Herramienta de análisis de datos para pequeños comercios (restaurantes, panade
 pepiada_set/
 ├── config/                  # Configuraciones globales (parámetros de inventario, rutas, .env)
 ├── data/
-│   ├── raw/                 # Datos crudos originales (ventas, compras, almacén, recetas/BOM)
+│   ├── raw/                 # Datos crudos (ventas, almacén, recetas/BOM y orders_publico.csv opcional)
 │   ├── processed/           # Datos limpios, estandarizados y estructurados
 │   └── outputs/             # Resultados generados (proyecciones, alertas, órdenes sugeridas)
-├── notebooks/               # Notebooks para exploración (EDA), tendencias y estacionalidad
+├── notebooks/               # EDA: tendencias y estacionalidad semanal (01 y 02)
 ├── reports/                 # Reportes automatizados generados por ciclo de compra
 ├── src/
 │   ├── limpieza_datos/      # Limpieza, estandarización y validación de registros históricos
@@ -46,7 +46,7 @@ python -m unittest discover -s tests -v
 
 Los PNG de `reports/` y los CSV de `data/processed/` y `data/outputs/` se ignoran en Git por ser artefactos derivados.
 
-Los pronósticos usan **únicamente** `data/raw/orders.csv` (la cafetería). Se comparan promedio móvil, suavizado exponencial y regresión lineal mediante backtesting temporal, y se guarda el modelo con menor MAE por serie en `data/outputs/pronostico.csv` (detalle de todos los modelos en `metricas_modelos.csv`). Como solo hay 6 días de ventas, las cifras son orientativas hasta cargar más histórico.
+Por defecto los pronósticos usan **únicamente** `data/raw/orders.csv` (la cafetería), aunque se puede seleccionar `orders_publico.csv` con `PEPIADA_ORDERS` (ver abajo). Se comparan promedio móvil, suavizado exponencial y regresión lineal mediante backtesting temporal, y se guarda el modelo con menor MAE por serie en `data/outputs/pronostico.csv` (detalle de todos los modelos en `metricas_modelos.csv`). Con los 6 días originales las cifras son orientativas; con el dataset público hay 181 días.
 
 ## Mapeo de Actividades
 
@@ -56,8 +56,46 @@ Los pronósticos usan **únicamente** `data/raw/orders.csv` (la cafetería). Se 
 4. **Control de inventario y alertas (`src/inventario_alertas/`):** Cálculo de stock de seguridad y punto de reorden según *lead time* de proveedores, existencias actuales y alertas de insumos críticos o próximos a vencer.
 5. **Reportes automatizados (`src/generador_reportes/`, `reports/`):** Generación de reportes con las cantidades exactas de materia prima sugeridas para cada ciclo de compra.
 
-## Pendiente
+## Control de inventario y alertas (Fase 4)
 
-- **Fase 4 — `src/inventario_alertas/` (sin implementar):** stock de seguridad, punto de reorden, *lead time*, caducidad y alertas. Requiere datos que hoy no están en los CSV: `lead_time_dias`, `caducidad_dias`, `lote_minimo`, `proveedor` y fechas de lote. Queda por decidir si se añaden como columnas a `ingredients.csv`/`inventory.csv` o como parámetros en `config/settings.py`.
-- **Fase 5 — orden de compra sugerida:** `data/outputs/orden_compra.csv` y su gráfico, con `max(0, objetivo − stock)` redondeado a lote mínimo.
-- **Fase 6 — notebooks de EDA:** tendencias y estacionalidad semanal en `notebooks/`.
+`src/inventario_alertas/` calcula, por ingrediente, el consumo diario a partir de las ventas y las recetas (con merma) y escribe `data/outputs/alertas_inventario.csv`:
+
+- stock de seguridad = `z * desviación_diaria * sqrt(lead_time_dias)`
+- punto de reorden = `consumo_diario * lead_time_dias + stock_de_seguridad`
+- días de cobertura = `stock_base / consumo_diario`
+- alertas: `CRITICO`, `REORDENAR`, `POR_VENCER`, `VENCIDO`, `RIESGO_DESPERDICIO` u `OK`
+
+Los parámetros por defecto (`LEAD_TIME_DIAS_DEFAULT`, `CADUCIDAD_DIAS_DEFAULT`, `LOTE_MINIMO_DEFAULT`, `PROVEEDOR_DEFAULT`, `PERIODO_REVISION_DIAS`, `ALERTA_CADUCIDAD_DIAS`, `NIVEL_SERVICIO_Z` y `PARAMETROS_POR_INGREDIENTE`) están en `config/settings.py`. Se pueden sobrescribir por ingrediente con columnas opcionales en `ingredients.csv`/`inventory.csv`: `lead_time_dias`, `caducidad_dias`, `lote_minimo`, `proveedor` y `fecha_lote`. Prioridad: parámetro explícito en `settings` > columna de `inventory.csv` > columna de `ingredients.csv` > valor por defecto. Si no hay `fecha_lote`, la caducidad no se puede evaluar y esas columnas quedan vacías.
+
+## Orden de compra sugerida (Fase 5)
+
+`src/generador_reportes/orden_compra.py` escribe `data/outputs/orden_compra.csv` y `reports/orden_compra.png`. Para cada ingrediente:
+
+- pronostica ventas por SKU con el modelo de menor MAE y las convierte a consumo de materia prima mediante el BOM y la merma;
+- `objetivo = consumo_proyectado (lead_time + periodo de revisión) + stock_de_seguridad`;
+- `pedido = ceil(max(0, objetivo − stock) / lote_minimo) * lote_minimo`, expresado en paquetes, con su coste estimado.
+
+Si un SKU no tiene suficiente histórico para pronosticar, se completa con el consumo diario promedio de la Fase 4. Junto a la orden se genera `reports/orden_compra.png`.
+
+## Notebooks de EDA (Fase 6)
+
+- `notebooks/01_tendencias.ipynb`: serie diaria, media móvil, agregación semanal y pronóstico a 7 días.
+- `notebooks/02_estacionalidad_semanal.ipynb`: unidades por día de semana, matriz semana × día y canal de venta.
+
+## Más días: dataset público (opción 3)
+
+`src/utilidades/ingestar_publico.py` descarga *Coffee Shop Sales* (Maven Analytics, Kaggle `ahmedabbas757/coffee-sales`, licencia LGPL-3.0) y genera `data/raw/orders_publico.csv`: **181 días** (2023-01-01 a 2023-06-30) y 7.866 ventas de una sola tienda (Lower Manhattan). Se mapean solo los 9 `product_id` con equivalente en `items.csv`/`recipe.csv`: Espresso, Latte MD/LG, Cappuccino MD/LG y Chocolate caliente MD/LG. El resto se descarta porque no tiene receta propia.
+
+```powershell
+python -m src.utilidades.ingestar_publico   # o --xlsx ruta\Coffee Shop Sales.xlsx
+$env:PEPIADA_ORDERS = "orders_publico.csv"
+python -m src.generador_reportes
+```
+
+Para volver a la cafetería real: `$env:PEPIADA_ORDERS = "orders.csv"` (o quitar la variable). Los notebooks respetan el mismo interruptor porque usan `preparar_datos()`. Verificado: con esta fuente `dias_historial = 181`, aparecen alertas `REORDENAR` y hay 5 insumos con compra sugerida. Es un dataset público de otro negocio: sirve para probar tendencias, estacionalidad y el pipeline, **no para decidir compras reales**.
+
+## Pendiente / mejoras futuras
+
+- Cargar histórico real de la cafetería: los 181 días anteriores son de un negocio público y solo cubren 8 SKU.
+- Cargar `fecha_lote`, `proveedor` y parámetros reales para activar las alertas de caducidad y ajustar plazos y lotes.
+- Si hay varios lotes por ingrediente, ampliar la resolución actual (usa el primero) a una política FEFO por lote.

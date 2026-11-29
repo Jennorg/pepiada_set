@@ -27,7 +27,7 @@ def _pronosticar(
     parametros: dict,
     horizonte: int,
 ) -> list[dict]:
-    historia = serie.copy()
+    historia = serie.astype(float).copy()
     filas: list[dict] = []
     for paso in range(1, horizonte + 1):
         fecha = historia.index.max() + pd.Timedelta(days=paso)
@@ -46,7 +46,7 @@ def _pronosticar(
 def generar_pronosticos(
     ordenes: pd.DataFrame,
     horizonte: int = 1,
-    top_skus: int = 5,
+    top_skus: int | None = 5,
     puntos_validacion: int = 2,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Devuelve (pronóstico con el mejor modelo por serie, métricas de todos)."""

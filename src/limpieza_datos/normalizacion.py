@@ -18,7 +18,7 @@ def normalizar_canal(valores: pd.Series) -> pd.Series:
 
 def limpiar_ordenes() -> pd.DataFrame:
     """Estandariza ``orders.csv`` y lo enriquece con el catálogo de productos."""
-    ordenes = cargar_csv("orders.csv")
+    ordenes = cargar_csv(settings.ORDERS_ARCHIVO)
     items = cargar_csv("items.csv")
 
     ordenes["created_at"] = pd.to_datetime(ordenes["created_at"], errors="coerce")

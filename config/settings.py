@@ -1,11 +1,16 @@
 """Rutas y parámetros globales del proyecto."""
 
+import os
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
 DATA_DIR = ROOT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
+
+# Fuente de ventas a analizar. Por defecto, los 6 días de la cafetería.
+# PEPIADA_ORDERS=orders_publico.csv activa el dataset público de 181 días.
+ORDERS_ARCHIVO = os.getenv("PEPIADA_ORDERS", "orders.csv")
 PROCESSED_DIR = DATA_DIR / "processed"
 OUTPUTS_DIR = DATA_DIR / "outputs"
 
@@ -23,6 +28,19 @@ STOCK_EN_PAQUETES = True
 # Ajustar por ingrediente cuando haya datos reales de desperdicio.
 MERMA_DEFAULT = 0.05
 MERMA_POR_INGREDIENTE: dict[str, float] = {}
+
+# Parámetros de inventario (Fase 4). Se pueden sobrescribir por ingrediente
+# con PARAMETROS_POR_INGREDIENTE o con columnas opcionales en ingredients.csv
+# (lead_time_dias, caducidad_dias, lote_minimo, proveedor, fecha_lote) y en
+# inventory.csv (fecha_lote de cada lote, proveedor del lote, etc.).
+LEAD_TIME_DIAS_DEFAULT = 3
+CADUCIDAD_DIAS_DEFAULT = 30
+LOTE_MINIMO_DEFAULT = 1
+PROVEEDOR_DEFAULT = "Sin proveedor"
+PERIODO_REVISION_DIAS = 7  # días de cobertura de la orden sugerida
+ALERTA_CADUCIDAD_DIAS = 7  # avisar cuando falten menos de estos días
+NIVEL_SERVICIO_Z = 1.645  # ~95% de servicio para el stock de seguridad
+PARAMETROS_POR_INGREDIENTE: dict[str, dict[str, object]] = {}
 
 # Las carpetas de salida pueden no existir en un clone nuevo.
 for _directorio in (PROCESSED_DIR, OUTPUTS_DIR, REPORTS_DIR, NOTEBOOKS_DIR):
